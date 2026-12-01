@@ -1,35 +1,60 @@
 import type { Metadata } from "next";
-import { Geist, Playfair_Display } from "next/font/google";
+import type { ReactNode } from "react";
+
 import "./globals.css";
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist",
-});
+import { CartProvider } from "@/components/cart/cart-provider";
+import GlobalCartDrawer from "@/components/cart/global-cart-drawer";
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
-});
+// ============================================
+// WEBSITE METADATA
+// ============================================
 
 export const metadata: Metadata = {
   title: {
-    default: "Brew & Bean | Fresh Coffee, Fresh Moments",
+    default: "Brew & Bean | Coffee, Food & Good Moments",
     template: "%s | Brew & Bean",
   },
+
   description:
-    "Discover handcrafted coffee, refreshing drinks, fresh sandwiches and delicious desserts at Brew & Bean.",
+    "Discover freshly brewed coffee, delicious sandwiches, desserts and more at Brew & Bean. Explore our menu and order your favourites.",
+
+  applicationName: "Brew & Bean",
+
+  keywords: [
+    "Brew and Bean",
+    "coffee shop",
+    "café",
+    "fresh coffee",
+    "sandwiches",
+    "desserts",
+    "online food ordering",
+  ],
+
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
+
+// ============================================
+// ROOT LAYOUT
+// ============================================
+
+interface RootLayoutProps {
+  children: ReactNode;
+}
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: RootLayoutProps) {
   return (
     <html lang="en">
-      <body className={`${geist.variable} ${playfair.variable} antialiased`}>
-        {children}
+      <body className="min-h-screen bg-[#f8f4ed] text-[#321e18] antialiased">
+        <CartProvider>
+          {children}
+          <GlobalCartDrawer />
+        </CartProvider>
       </body>
     </html>
   );

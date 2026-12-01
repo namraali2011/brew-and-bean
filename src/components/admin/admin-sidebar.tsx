@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -8,6 +9,7 @@ import {
   LayoutDashboard,
   UtensilsCrossed,
   ClipboardList,
+  CalendarCheck,
   UsersRound,
   Settings,
   ShieldCheck,
@@ -21,6 +23,10 @@ interface AdminSidebarProps {
   open: boolean;
   onClose: () => void;
 }
+
+// ============================================
+// ADMIN NAVIGATION
+// ============================================
 
 const navigation = [
   {
@@ -39,6 +45,11 @@ const navigation = [
     icon: ClipboardList,
   },
   {
+    label: "Reservations",
+    href: "/admin/reservations",
+    icon: CalendarCheck,
+  },
+  {
     label: "Staff & Roles",
     href: "/admin/staff",
     icon: UsersRound,
@@ -49,6 +60,10 @@ const navigation = [
     icon: Settings,
   },
 ];
+
+// ============================================
+// SUPER ADMIN SIDEBAR
+// ============================================
 
 export default function AdminSidebar({
   open,
@@ -71,7 +86,9 @@ export default function AdminSidebar({
       {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-stone-200 bg-white shadow-xl transition-transform duration-300 lg:translate-x-0 lg:shadow-none ${
-          open ? "translate-x-0" : "-translate-x-full"
+          open
+            ? "translate-x-0"
+            : "-translate-x-full"
         }`}
       >
         {/* Brand Logo */}
@@ -122,21 +139,28 @@ export default function AdminSidebar({
             const isActive =
               pathname === item.href ||
               (item.href !== "/admin" &&
-                pathname.startsWith(`${item.href}/`));
+                pathname.startsWith(
+                  `${item.href}/`
+                ));
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={onClose}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={
+                  isActive ? "page" : undefined
+                }
                 className={`flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
                   isActive
                     ? "bg-[#321e18] text-white shadow-md"
                     : "text-stone-600 hover:bg-[#f8f4ed] hover:text-[#321e18]"
                 }`}
               >
-                <Icon size={19} />
+                <Icon
+                  size={19}
+                  aria-hidden="true"
+                />
 
                 <span className="flex-1">
                   {item.label}
@@ -163,7 +187,10 @@ export default function AdminSidebar({
               className="flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold text-stone-600 transition hover:bg-[#f8f4ed] hover:text-[#321e18]"
             >
               <ExternalLink size={19} />
-              <span>View Café Website</span>
+
+              <span>
+                View Café Website
+              </span>
             </Link>
           </div>
         </nav>

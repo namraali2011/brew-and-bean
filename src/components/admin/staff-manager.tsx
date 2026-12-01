@@ -172,6 +172,26 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+// Password requirements must match /api/admin/staff validation.
+function getStaffPasswordErrors(password: string): string[] {
+  const errors: string[] = [];
+  if (password.length < 12) errors.push("At least 12 characters");
+  if (password.length > 128) errors.push("No more than 128 characters");
+  if (!/[A-Z]/.test(password)) errors.push("One uppercase letter (A–Z)");
+  if (!/[a-z]/.test(password)) errors.push("One lowercase letter (a–z)");
+  if (!/[0-9]/.test(password)) errors.push("One number (0–9)");
+  if (!/[^a-zA-Z0-9]/.test(password)) errors.push("One special character (!@#$% etc.)");
+  return errors;
+}
+
+const PASSWORD_RULES = [
+  { label: "12–128 characters", check: (value: string) => value.length >= 12 && value.length <= 128 },
+  { label: "One uppercase letter (A–Z)", check: (value: string) => /[A-Z]/.test(value) },
+  { label: "One lowercase letter (a–z)", check: (value: string) => /[a-z]/.test(value) },
+  { label: "One number (0–9)", check: (value: string) => /[0-9]/.test(value) },
+  { label: "One special character (!@#$% etc.)", check: (value: string) => /[^a-zA-Z0-9]/.test(value) },
+];
+
 // ============================================
 // MAIN COMPONENT
 // ============================================
@@ -197,6 +217,9 @@ export default function StaffManager() {
 
   const [showPassword, setShowPassword] =
     useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [staffSubmitAttempted, setStaffSubmitAttempted] = useState(false);
+  const [passwordFieldError, setPasswordFieldError] = useState("");
 
   const [editingStaff, setEditingStaff] =
     useState<StaffMember | null>(null);
@@ -270,18 +293,9 @@ export default function StaffManager() {
       return "Enter a valid email address.";
     }
 
-    if (
-      password.length < 12 ||
-      password.length > 128 ||
-      !/[A-Z]/.test(password) ||
-      !/[a-z]/.test(password) ||
-      !/[0-9]/.test(password) ||
-      !/[^a-zA-Z0-9]/.test(password)
-    ) {
-      return (
-        "Password must be 12–128 characters and include " +
-        "uppercase, lowercase, number and special character."
-      );
+    const passwordErrors = getStaffPasswordErrors(password);
+    if (passwordErrors.length > 0) {
+      return `Password requirements not met: ${passwordErrors.join("; ")}.`;
     }
 
     const role = roles.find(
@@ -311,11 +325,19 @@ export default function StaffManager() {
     if (saving) return;
 
     clearMessages();
+    setStaffSubmitAttempted(true);
+    setPasswordTouched(true);
+    setPasswordFieldError("");
 
     const validationError = validateStaffForm();
 
     if (validationError) {
       setError(validationError);
+      if (getStaffPasswordErrors(staffForm.password).length > 0) {
+        setPasswordFieldError(
+          `Missing: ${getStaffPasswordErrors(staffForm.password).join("; ")}.`
+        );
+      }
       return;
     }
 
@@ -341,11 +363,18 @@ export default function StaffManager() {
 
       setStaffForm(EMPTY_STAFF_FORM);
       setShowPassword(false);
+      setPasswordTouched(false);
+      setStaffSubmitAttempted(false);
+      setPasswordFieldError("");
 
       await loadData();
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err));
+      const message = errorMessage(err);
+      setError(message);
+      if (/password/i.test(message)) {
+        setPasswordFieldError(message);
+      }
     } finally {
       setSaving(false);
     }
@@ -817,6 +846,7 @@ export default function StaffManager() {
 
             <form
               onSubmit={handleCreateStaff}
+              noValidate
               className="grid gap-5 md:grid-cols-2"
             >
               {/* NAME */}
@@ -895,12 +925,17 @@ export default function StaffManager() {
                     minLength={12}
                     maxLength={128}
                     value={staffForm.password}
-                    onChange={(event) =>
+                    aria-invalid={Boolean(passwordFieldError) || ((passwordTouched || staffSubmitAttempted) && getStaffPasswordErrors(staffForm.password).length > 0)}
+                    aria-describedby="staff-password-rules staff-password-error"
+                    onBlur={() => setPasswordTouched(true)}
+                    onChange={(event) => {
                       setStaffForm((previous) => ({
                         ...previous,
                         password: event.target.value,
-                      }))
-                    }
+                      }));
+                      setPasswordFieldError("");
+                      setPasswordTouched(true);
+                    }}
                     autoComplete="new-password"
                     placeholder="Strong temporary password"
                     className="w-full rounded-xl border border-stone-300 py-3 pl-11 pr-12 outline-none focus:border-[#a66a42]"
@@ -927,10 +962,44 @@ export default function StaffManager() {
                   </button>
                 </div>
 
-                <p className="mt-2 text-xs text-stone-500">
-                  Minimum 12 characters, including uppercase,
-                  lowercase, number and symbol.
-                </p>
+                <div
+                  id="staff-password-rules"
+                  className="mt-3 rounded-xl border border-stone-200 bg-[#faf7f2] p-4"
+                >
+                  <p className="mb-3 text-xs font-bold text-[#321e18]">
+                    Password requirements
+                  </p>
+                  <ul className="space-y-2">
+                    {PASSWORD_RULES.map((rule) => {
+                      const passed = rule.check(staffForm.password);
+                      return (
+                        <li key={rule.label} className="flex items-center gap-2 text-xs">
+                          {passed ? (
+                            <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                          ) : (
+                            <X size={16} className="shrink-0 text-stone-400" />
+                          )}
+                          <span className={passed ? "font-medium text-emerald-700" : "text-stone-600"}>
+                            {rule.label}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {staffForm.password.length > 0 &&
+                    getStaffPasswordErrors(staffForm.password).length === 0 && (
+                      <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 size={16} /> All password requirements met
+                      </p>
+                    )}
+                </div>
+                <div id="staff-password-error" aria-live="polite">
+                  {passwordFieldError && (
+                    <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      {passwordFieldError}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* ROLE */}
@@ -975,6 +1044,11 @@ export default function StaffManager() {
 
               {/* SUBMIT */}
               <div className="md:col-span-2">
+                {staffSubmitAttempted && error && (
+                  <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                    {error}
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={
