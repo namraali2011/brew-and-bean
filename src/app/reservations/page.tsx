@@ -20,6 +20,8 @@ import {
   Coffee,
   Loader2,
   RefreshCw,
+  Trash2,
+  X,
   Users,
 } from "lucide-react";
 
@@ -234,6 +236,16 @@ export default function ReservationsPage() {
 
   const [confirmedReservation, setConfirmedReservation] =
     useState<Reservation | null>(null);
+
+  // Customer cancellation state. A separate message area keeps
+  // cancellation feedback beside reservation history rather than
+  // inside the booking form.
+  const [cancelTarget, setCancelTarget] =
+    useState<Reservation | null>(null);
+  const [cancellingId, setCancellingId] =
+    useState<string | null>(null);
+  const [cancellationError, setCancellationError] = useState("");
+  const [cancellationSuccess, setCancellationSuccess] = useState("");
 
   // ==========================================
   // INITIAL DATE
@@ -503,6 +515,95 @@ export default function ReservationsPage() {
       );
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  // ==========================================
+  // CANCEL FUTURE RESERVATION
+  // ==========================================
+
+  async function cancelReservation() {
+    if (!cancelTarget || cancellingId) return;
+
+    const target = cancelTarget;
+    setCancellingId(target.id);
+    setCancellationError("");
+    setCancellationSuccess("");
+
+    try {
+      const response = await fetch(
+        `/api/reservations/${encodeURIComponent(target.id)}/cancel`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+
+      let data: ApiResponse;
+      try {
+        data = (await response.json()) as ApiResponse;
+      } catch {
+        throw new Error("The server returned an invalid cancellation response.");
+      }
+
+      if (response.status === 401) {
+        setAccessError("login");
+        setCancelTarget(null);
+        return;
+      }
+
+      if (response.status === 403) {
+        setAccessError("forbidden");
+        setCancelTarget(null);
+        return;
+      }
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error || "Unable to cancel this reservation."
+        );
+      }
+
+      setCancelTarget(null);
+      setCancellationSuccess(
+        data.message || "Your reservation was cancelled successfully."
+      );
+
+      // Reflect the server-confirmed cancellation immediately, even
+      // if a follow-up network refresh fails.
+      setReservations((current) =>
+        current.map((reservation) =>
+          reservation.id === target.id
+            ? { ...reservation, status: "cancelled" }
+            : reservation
+        )
+      );
+
+      try {
+        const updated = await loadReservations();
+        setReservations(updated);
+      } catch {
+        // The local state is already updated from the success response.
+      }
+
+      // Re-check availability because the cancelled table may be free.
+      try {
+        const availableTables = await loadTables();
+        setTables(availableTables);
+      } catch {
+        // Reservation cancellation still succeeded; table availability
+        // will be revalidated by the server when another booking is made.
+      }
+    } catch (err) {
+      setCancellationError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel your reservation."
+      );
+      setCancelTarget(null);
+    } finally {
+      setCancellingId(null);
     }
   }
 
@@ -924,6 +1025,20 @@ export default function ReservationsPage() {
             </button>
           </div>
 
+          {cancellationError && (
+            <div role="alert" className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              <span>{cancellationError}</span>
+            </div>
+          )}
+
+          {cancellationSuccess && (
+            <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+              <span>{cancellationSuccess}</span>
+            </div>
+          )}
+
           {loading ? (
             <div className="flex items-center justify-center gap-3 py-12">
               <Loader2
@@ -991,18 +1106,96 @@ export default function ReservationsPage() {
 
                     <span>90 minutes</span>
                   </div>
+
+                  {reservation.status === "confirmed" &&
+                    new Date(reservation.reservationAt).getTime() > Date.now() && (
+                      <div className="mt-4 border-t border-[#eee4da] pt-4">
+                        <button
+                          type="button"
+                          disabled={!!cancellingId}
+                          onClick={() => {
+                            setCancellationError("");
+                            setCancellationSuccess("");
+                            setCancelTarget(reservation);
+                          }}
+                          className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 size={16} />
+                          Cancel Reservation
+                        </button>
+                      </div>
+                    )}
                 </div>
               ))}
             </div>
           )}
 
           <div className="mt-6 rounded-xl bg-[#f8f4ed] p-4 text-xs leading-6 text-stone-600">
-            Reservations are saved to your customer account.
-            Management and cancellation features will be
-            added in the next stage.
+            You can cancel a future reservation here. If you have a
+            pending or confirmed food order linked to the booking,
+            the reservation cannot be cancelled until that order
+            has been cancelled by authorised staff.
           </div>
         </section>
       </div>
+
+      {/* Cancellation confirmation dialog */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="customer-cancel-title"
+            aria-describedby="customer-cancel-description"
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-700">
+                <Trash2 size={22} />
+              </div>
+              <button
+                type="button"
+                aria-label="Close confirmation"
+                disabled={!!cancellingId}
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <h2 id="customer-cancel-title" className="mt-5 text-xl font-extrabold text-[#321e18]">
+              Cancel this reservation?
+            </h2>
+            <p id="customer-cancel-description" className="mt-3 text-sm leading-6 text-stone-600">
+              Table {cancelTarget.tableNumber} for {cancelTarget.guestCount} guests
+              {" · "}{formatBookingDate(cancelTarget.reservationAt)} PKT.
+              This cancellation cannot be undone. If you have an active
+              food pre-order, cancel that order through the café staff first.
+            </p>
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                disabled={!!cancellingId}
+                className="flex-1 rounded-xl border border-[#e8ddcf] px-4 py-3 text-sm font-bold text-[#321e18] hover:bg-[#f8f4ed] disabled:opacity-50"
+              >
+                Keep Reservation
+              </button>
+              <button
+                type="button"
+                onClick={() => void cancelReservation()}
+                disabled={!!cancellingId}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-3 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+              >
+                {cancellingId ? <Loader2 size={17} className="animate-spin" /> : <Trash2 size={17} />}
+                {cancellingId ? "Cancelling..." : "Confirm Cancellation"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

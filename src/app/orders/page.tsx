@@ -7,7 +7,6 @@ import {
 } from "react";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import {
   ArrowLeft,
@@ -313,8 +312,12 @@ function OrderProgress({
 
 function OrderCard({
   order,
+  onCancel,
+  cancelling,
 }: {
   order: CustomerOrder;
+  onCancel: (order: CustomerOrder) => void;
+  cancelling: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -379,6 +382,25 @@ function OrderCard({
         <p className="mt-4 text-sm leading-6 text-stone-600">
           {getStatusDescription(order.status)}
         </p>
+
+        {/* Customer cancellations are available only before staff confirmation. */}
+        {order.status === "pending" && (
+          <div className="mt-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-amber-900">
+              Changed your plans? You can cancel while this order is pending.
+              Once staff confirm it, please contact the café.
+            </p>
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => onCancel(order)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {cancelling ? <Loader2 size={17} className="animate-spin" /> : <XCircle size={17} />}
+              Cancel Order
+            </button>
+          </div>
+        )}
 
         {/* Expand / collapse */}
         <button
@@ -478,8 +500,6 @@ function OrderCard({
 // ============================================
 
 export default function OrdersPage() {
-  const router = useRouter();
-
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
 
   const [customerName, setCustomerName] = useState("");
@@ -495,6 +515,9 @@ export default function OrdersPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<CustomerOrder | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const [accessState, setAccessState] = useState<
     "allowed" | "login" | "forbidden"
@@ -595,6 +618,46 @@ export default function OrdersPage() {
 
     return () => controller.abort();
   }, [loadOrders]);
+
+  // ==========================================
+  // CUSTOMER ORDER CANCELLATION
+  // ==========================================
+
+  async function cancelPendingOrder() {
+    if (!cancelTarget || cancellingId) return;
+
+    const orderId = cancelTarget.id;
+    setCancellingId(orderId);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`/api/orders/${orderId}/cancel`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Unable to cancel your order.");
+      }
+
+      setCancelTarget(null);
+      setSuccess(result.message || "Your order was cancelled successfully.");
+      await loadOrders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to cancel your order.");
+      setCancelTarget(null);
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   // ==========================================
   // FILTER CHANGE
@@ -709,6 +772,14 @@ export default function OrdersPage() {
             </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/reservations"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#e7d9ca] bg-white px-5 py-3 text-sm font-bold hover:bg-[#f8f4ed]"
+            >
+              <CalendarDays size={18} />
+              My Reservations
+            </Link>
           <button
             type="button"
             disabled={loading}
@@ -721,6 +792,7 @@ export default function OrdersPage() {
             />
             Refresh Orders
           </button>
+          </div>
         </section>
 
         {/* Statistics */}
@@ -807,6 +879,13 @@ export default function OrdersPage() {
           </div>
         </section>
 
+        {success && (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+            <p>{success}</p>
+          </div>
+        )}
+
         {/* Error */}
         {error && (
           <div
@@ -878,6 +957,8 @@ export default function OrdersPage() {
               <OrderCard
                 key={order.id}
                 order={order}
+                onCancel={setCancelTarget}
+                cancelling={cancellingId === order.id}
               />
             ))
           )}
@@ -919,6 +1000,52 @@ export default function OrdersPage() {
                 Next
                 <ChevronRight size={17} />
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Confirm customer-initiated food order cancellation. */}
+        {cancelTarget && (
+          <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/60 p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cancel-food-order-heading"
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
+            >
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-700">
+                <XCircle size={25} />
+              </div>
+              <h2 id="cancel-food-order-heading" className="text-xl font-extrabold text-[#321e18]">
+                Cancel this food order?
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-stone-600">
+                Order #{shortOrderId(cancelTarget.id)} will be cancelled.
+                This does not cancel your table reservation.
+              </p>
+              <p className="mt-3 rounded-xl bg-[#f8f4ed] p-3 text-xs leading-5 text-stone-600">
+                You can cancel a table reservation separately under My Reservations,
+                provided it has not started and has no active food orders.
+              </p>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={!!cancellingId}
+                  onClick={() => setCancelTarget(null)}
+                  className="flex-1 rounded-xl border border-stone-300 px-4 py-3 text-sm font-bold text-[#321e18] disabled:opacity-50"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="button"
+                  disabled={!!cancellingId}
+                  onClick={() => void cancelPendingOrder()}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-3 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50"
+                >
+                  {cancellingId ? <Loader2 size={17} className="animate-spin" /> : <XCircle size={17} />}
+                  Confirm Cancellation
+                </button>
+              </div>
             </div>
           </div>
         )}

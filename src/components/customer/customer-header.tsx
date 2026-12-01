@@ -19,6 +19,7 @@ import {
   X,
   ChevronDown,
   ClipboardList,
+  CalendarCheck2,
   ShieldCheck,
   Loader2,
   UserPlus,
@@ -310,12 +311,20 @@ export default function CustomerHeader() {
           </Link>
 
           {isCustomer && (
-            <Link
-              href="/orders"
-              className="hover:text-[#a66a42]"
-            >
-              My Orders
-            </Link>
+            <>
+              <Link
+                href="/orders"
+                className="hover:text-[#a66a42]"
+              >
+                My Orders
+              </Link>
+              <Link
+                href="/reservations"
+                className="hover:text-[#a66a42]"
+              >
+                My Reservations
+              </Link>
+            </>
           )}
 
           {dashboardLink && (
@@ -371,6 +380,16 @@ export default function CustomerHeader() {
                   >
                     <ClipboardList size={18} />
                     My Orders
+                  </Link>
+
+                  <Link
+                    role="menuitem"
+                    href="/reservations"
+                    onClick={closeMenus}
+                    className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-[#321e18] hover:bg-[#f8f4ed]"
+                  >
+                    <CalendarCheck2 size={18} />
+                    My Reservations
                   </Link>
 
                   <button
@@ -503,6 +522,15 @@ export default function CustomerHeader() {
               >
                 <ClipboardList size={18} />
                 My Orders
+              </Link>
+
+              <Link
+                href="/reservations"
+                onClick={closeMenus}
+                className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#f0e5d8]"
+              >
+                <CalendarCheck2 size={18} />
+                My Reservations
               </Link>
 
               <button
