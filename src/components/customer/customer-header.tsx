@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Loader2,
   UserPlus,
+  Gift,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
@@ -288,7 +289,7 @@ export default function CustomerHeader() {
         </Link>
 
         {/* DESKTOP NAVIGATION */}
-        <nav className="hidden items-center gap-7 text-sm font-semibold text-[#69574b] md:flex">
+        <nav className="hidden items-center gap-4 whitespace-nowrap text-sm font-semibold text-[#69574b] xl:flex">
           <Link
             href="/"
             className="hover:text-[#a66a42]"
@@ -323,6 +324,13 @@ export default function CustomerHeader() {
                 className="hover:text-[#a66a42]"
               >
                 My Reservations
+              </Link>
+
+              <Link
+                href="/rewards"
+                className="hover:text-[#a66a42]"
+              >
+                My Rewards
               </Link>
             </>
           )}
@@ -392,6 +400,16 @@ export default function CustomerHeader() {
                     My Reservations
                   </Link>
 
+                  <Link
+                    role="menuitem"
+                    href="/rewards"
+                    onClick={closeMenus}
+                    className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-[#321e18] hover:bg-[#f8f4ed]"
+                  >
+                    <Gift size={18} />
+                    My Rewards
+                  </Link>
+
                   <button
                     type="button"
                     role="menuitem"
@@ -413,7 +431,7 @@ export default function CustomerHeader() {
               )}
             </div>
           ) : isGuest ? (
-            <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden items-center gap-2 lg:flex">
               <Link
                 href="/login"
                 className="rounded-xl px-4 py-3 text-sm font-bold text-[#321e18] hover:bg-[#f0e5d8]"
@@ -427,11 +445,19 @@ export default function CustomerHeader() {
               >
                 Join Us
               </Link>
+
+              <Link
+                href="/admin/login"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#e0c7ad] px-4 py-3 text-sm font-bold text-[#795034] hover:bg-[#f0e5d8]"
+              >
+                <ShieldCheck size={16} />
+                Admin Login
+              </Link>
             </div>
           ) : dashboardLink ? (
             <Link
               href={dashboardLink}
-              className="hidden rounded-xl px-4 py-3 text-sm font-bold text-[#321e18] hover:bg-[#f0e5d8] sm:inline-flex"
+              className="hidden rounded-xl px-4 py-3 text-sm font-bold text-[#321e18] hover:bg-[#f0e5d8] sm:inline-flex xl:hidden"
             >
               Dashboard
             </Link>
@@ -471,7 +497,7 @@ export default function CustomerHeader() {
             onClick={() =>
               setMobileOpen((value) => !value)
             }
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e7d9c9] text-[#321e18] md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e7d9c9] text-[#321e18] xl:hidden"
           >
             {mobileOpen ? (
               <X size={21} />
@@ -484,7 +510,7 @@ export default function CustomerHeader() {
 
       {/* MOBILE NAVIGATION */}
       {mobileOpen && (
-        <nav className="flex flex-col gap-1 border-t border-[#e8ddcf] bg-[#fffaf3] px-5 py-4 text-sm font-semibold text-[#321e18] md:hidden">
+        <nav className="flex flex-col gap-1 border-t border-[#e8ddcf] bg-[#fffaf3] px-5 py-4 text-sm font-semibold text-[#321e18] xl:hidden">
           <Link
             href="/"
             onClick={closeMenus}
@@ -533,6 +559,15 @@ export default function CustomerHeader() {
                 My Reservations
               </Link>
 
+              <Link
+                href="/rewards"
+                onClick={closeMenus}
+                className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#f0e5d8]"
+              >
+                <Gift size={18} />
+                My Rewards
+              </Link>
+
               <button
                 type="button"
                 onClick={() => void handleLogout()}
@@ -563,6 +598,15 @@ export default function CustomerHeader() {
               >
                 <UserPlus size={18} />
                 Create Account
+              </Link>
+
+              <Link
+                href="/admin/login"
+                onClick={closeMenus}
+                className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-[#f0e5d8]"
+              >
+                <ShieldCheck size={18} />
+                Admin Login
               </Link>
             </>
           )}

@@ -11,6 +11,8 @@ import {
   ClipboardList,
   CalendarCheck,
   UsersRound,
+  ContactRound,
+  Gift,
   Settings,
   ShieldCheck,
   X,
@@ -48,6 +50,16 @@ const navigation = [
     label: "Reservations",
     href: "/admin/reservations",
     icon: CalendarCheck,
+  },
+  {
+    label: "Customers",
+    href: "/admin/customers",
+    icon: ContactRound,
+  },
+  {
+    label: "Loyalty Programme",
+    href: "/admin/loyalty",
+    icon: Gift,
   },
   {
     label: "Staff & Roles",
@@ -197,6 +209,7 @@ export default function AdminSidebar({
 
         {/* Sidebar Footer */}
         <div className="border-t border-stone-200 bg-white p-4">
+
           {/* Administrator Role */}
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-[#f8f4ed] p-4">
             <div className="rounded-xl bg-[#e7dac9] p-2.5 text-[#321e18]">

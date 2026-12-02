@@ -418,13 +418,13 @@ export async function PATCH(
     }
 
     // ========================================
-    // 10. UPDATE ORDER AND AUDIT HISTORY
+    // 10. UPDATE ORDER, AUDIT HISTORY AND REWARDS
     // ========================================
 
-    // Both database writes happen in a
+    // All database writes happen in a
     // single PostgreSQL statement.
     //
-    // If the history insert fails, the
+    // If the history or reward insert fails, the
     // order update also fails.
     //
     // A conditional status transition
@@ -491,7 +491,9 @@ export async function PATCH(
         RETURNING
           o.id,
           o.status,
-          o.updated_at
+          o.updated_at,
+          o.user_id,
+          o.total
       ),
 
       audit_entry AS (
@@ -516,6 +518,67 @@ export async function PATCH(
           ON previous.id = updated.id
 
         RETURNING id
+      ),
+
+      -- Only a successful completion can generate rewards.
+      eligible_reward AS MATERIALIZED (
+        SELECT
+          u.id AS order_id,
+          u.user_id,
+          (u.total::bigint / ls.spending_threshold::bigint)
+            * ls.points_per_threshold::bigint AS points
+        FROM updated_order u
+        CROSS JOIN loyalty_settings ls
+        WHERE u.status = 'completed'
+          AND ls.id = 1
+          AND ls.is_enabled = TRUE
+          AND u.total >= ls.spending_threshold
+          AND NOT EXISTS (
+            SELECT 1 FROM staff_members sm
+            WHERE sm.user_id = u.user_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM loyalty_transactions lt
+            WHERE lt.order_id = u.id
+              AND lt.transaction_type = 'earned'
+          )
+      ),
+
+      -- UPDATE locks the profile and adds to its current balance.
+      -- The role predicate is checked on the updated row if a
+      -- concurrent membership change has modified the profile.
+      reward_balance AS (
+        UPDATE customer_profiles cp
+        SET loyalty_points = cp.loyalty_points + e.points,
+            lifetime_points_earned = cp.lifetime_points_earned + e.points,
+            updated_at = NOW()
+        FROM eligible_reward e, customer_roles cr
+        WHERE cp.user_id = e.user_id
+          AND cp.role_id = cr.id
+          AND cr.name = 'loyalty_member'
+          AND e.points > 0
+          AND EXISTS (
+            SELECT 1 FROM customer_role_permissions rp
+            WHERE rp.role_id = cp.role_id
+              AND rp.permission = 'customer.loyalty.earn'
+          )
+        RETURNING cp.user_id, e.order_id, e.points,
+                  cp.loyalty_points AS balance_after
+      ),
+
+      -- A duplicate award violates the existing unique index.
+      -- Do NOT ignore that error: it must roll back the balance
+      -- update and order status along with the ledger insert.
+      reward_entry AS (
+        INSERT INTO loyalty_transactions (
+          user_id, order_id, transaction_type, points,
+          balance_after, description, created_by
+        )
+        SELECT user_id, order_id, 'earned', points,
+               balance_after, 'Points earned for completed order',
+               ${access.user.id}
+        FROM reward_balance
+        RETURNING points
       )
 
       SELECT
@@ -526,7 +589,10 @@ export async function PATCH(
         (
           SELECT COUNT(*)::int
           FROM audit_entry
-        ) AS audit_count
+        ) AS audit_count,
+        COALESCE(
+          (SELECT SUM(points) FROM reward_entry), 0
+        )::text AS loyalty_points_earned
 
       FROM updated_order updated
     `;
@@ -556,6 +622,8 @@ export async function PATCH(
             : status === "completed"
               ? "Order completed successfully."
               : "Order cancelled successfully.",
+
+        loyaltyPointsEarned: result[0].loyalty_points_earned,
 
         order: {
           id: result[0].id,
