@@ -229,6 +229,8 @@ export default function LoginForm({
                   required
                   maxLength={255}
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={email}
                   onChange={(event) =>
                     setEmail(event.target.value)
@@ -305,6 +307,18 @@ export default function LoginForm({
                 </button>
               </div>
             </div>
+
+            {/* Password recovery — customers only */}
+            {mode === "customer" && (
+              <div className="flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-semibold text-[#a66a42] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a66a42]"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
+            )}
 
             {/* Error message */}
             {error && (
